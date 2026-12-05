@@ -22,6 +22,13 @@ jobs:
       - name: Abnahmetest
         run: ./lab.sh test
 
+      - name: Fehlersuche Alarmierung
+        if: failure()
+        run: |
+          docker compose exec -T checkmk su - cmk -c 'tail -40 var/log/notify.log' || true
+          docker compose exec -T checkmk sh -c 'postconf relayhost; mailq; tail -20 /var/log/mail.log' || true
+          docker compose logs --tail 30 mailpit || true
+
       - name: Nachweise hochladen
         if: always()
         uses: actions/upload-artifact@v4

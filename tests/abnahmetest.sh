@@ -39,7 +39,7 @@ restic_on() {  # restic_on srv-backup|offsite befehl...
   dc srv-file bash -c 'set -a; . /etc/backup.env; ziel=$1; shift; restic -r "rest:http://backup:${REST_PASSWORD}@${ziel}:8000/srv-file" "$@"' _ "$ziel" "$@"
 }
 smb() { docker compose exec -T -e USER="$1" -e PASSWD="$2" pc01 smbclient //srv-file/daten -m SMB3 -c "$3"; }
-mails() { curl -s http://localhost:8025/api/v1/messages | python -c 'import sys, json; print(json.load(sys.stdin)["total"])'; }
+mails() { curl -s http://localhost:8025/api/v1/messages | grep -o '"total":[0-9]*' | cut -d: -f2 || echo 0; }
 
 echo "Abnahmetest IT-Betrieb, $(date '+%d.%m.%Y %H:%M')"
 
@@ -105,7 +105,7 @@ check "Intranet ausgefallen: Checkmk meldet CRIT" expect_state srv-web Intranet-
 shot 04-alarm-intranet "/cmk/check_mk/view.py?view_name=svcproblems"
 for _ in $(seq 1 24); do [ "$(mails)" -gt "$mails_vorher" ] && break; sleep 5; done
 check "Alarm-E-Mail an it-admin@firma.internal zugestellt" test "$(mails)" -gt "$mails_vorher"
-curl -s http://localhost:8025/api/v1/messages | python -c 'import sys, json; [print("      Mail:", m["Subject"]) for m in json.load(sys.stdin)["messages"][:1]]'
+curl -s http://localhost:8025/api/v1/messages | grep -o '"Subject":"[^"]*"' | head -1 | sed 's/"Subject":/      Mail: /'
 shot 05-alarm-mail "http://localhost:8025/view/latest"
 dc srv-web nginx
 check "nginx neu gestartet: Checkmk meldet wieder OK" expect_state srv-web Intranet-Webseite 0
