@@ -1,0 +1,81 @@
+# IT-Betrieb fuer ein KMU: Monitoring und Datensicherung
+# Starten mit ./lab.sh up (erzeugt zuerst die Kennwoerter in .env)
+name: it-betrieb
+
+x-secrets: &secrets
+  TZ: Europe/Berlin
+  RESTIC_PASSWORD: ${RESTIC_PASSWORD:?Zuerst ./lab.sh up ausfuehren}
+  REST_PASSWORD: ${REST_PASSWORD:?Zuerst ./lab.sh up ausfuehren}
+  SMB_PASSWORD_ANNA: ${SMB_PASSWORD_ANNA:?Zuerst ./lab.sh up ausfuehren}
+
+services:
+  checkmk:
+    image: checkmk/check-mk-community:2.5.0p22
+    hostname: monitoring
+    environment:
+      CMK_PASSWORD: ${CMK_PASSWORD:?Zuerst ./lab.sh up ausfuehren}
+      MAIL_RELAY_HOST: mailpit
+      TZ: Europe/Berlin
+    ports: ["127.0.0.1:8080:5000"]
+    tmpfs: ["/opt/omd/sites/cmk/tmp:uid=1000,gid=1000"]
+    volumes: ["checkmk-sites:/omd/sites"]
+    networks:
+      lan: { ipv4_address: 10.20.0.10 }
+      wan: { ipv4_address: 10.99.0.5 }
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    environment:
+      MP_SMTP_BIND_ADDR: 0.0.0.0:25
+    ports: ["127.0.0.1:8025:8025"]
+    networks:
+      lan: { ipv4_address: 10.20.0.25 }
+
+  srv-file:
+    build: { context: ., dockerfile: srv-file/Dockerfile }
+    hostname: srv-file
+    environment: *secrets
+    tmpfs: ["/srv/daten:size=64m"]   # eigene kleine Datenplatte, damit der Fuellstand-Alarm testbar ist
+    networks:
+      lan: { ipv4_address: 10.20.0.21 }
+      wan: { ipv4_address: 10.99.0.21 }
+
+  srv-web:
+    build: { context: ., dockerfile: srv-web/Dockerfile }
+    hostname: srv-web
+    environment: { TZ: Europe/Berlin }
+    networks:
+      lan: { ipv4_address: 10.20.0.22 }
+
+  srv-backup:
+    image: restic/rest-server:0.15.0
+    hostname: srv-backup
+    volumes: ["backup-daten:/data"]
+    networks:
+      lan: { ipv4_address: 10.20.0.30 }
+
+  offsite:
+    image: restic/rest-server:0.15.0
+    hostname: offsite
+    environment:
+      OPTIONS: --append-only   # Sicherungen koennen hier nicht geloescht oder ueberschrieben werden
+    volumes: ["offsite-daten:/data"]
+    networks:
+      wan: { ipv4_address: 10.99.0.10 }
+
+  pc01:
+    build: { context: ., dockerfile: pc01/Dockerfile }
+    hostname: pc01
+    networks:
+      lan: { ipv4_address: 10.20.0.100 }
+
+networks:
+  lan:
+    ipam: { config: [{ subnet: 10.20.0.0/24 }] }
+  wan:
+    ipam: { config: [{ subnet: 10.99.0.0/24 }] }
+
+volumes:
+  checkmk-sites:
+  backup-daten:
+  offsite-daten:

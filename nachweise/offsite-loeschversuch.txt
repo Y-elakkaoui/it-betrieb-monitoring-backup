@@ -1,0 +1,34 @@
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 552.330144ms: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 1.080381816s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 1.31013006s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 1.582392691s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 2.340488664s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 4.506218855s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 3.221479586s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 5.608623477s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 7.649837917s: blob not removed, server response: 403 Forbidden (403)
+Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 15.394871241s: blob not removed, server response: 403 Forbidden (403)
+[0:43] 0.00%  0 / 1 files deleted
+
+unable to remove <snapshot/f8a5c7ff07> from the repository
+blob not removed, server response: 403 Forbidden (403)
+github.com/restic/restic/internal/backend/rest.(*Backend).Remove
+	github.com/restic/restic/internal/backend/rest/rest.go:399
+github.com/restic/restic/internal/backend.(*RetryBackend).Remove.func1
+	github.com/restic/restic/internal/backend/backend_retry.go:108
+github.com/cenkalti/backoff.RetryNotifyWithTimer
+	github.com/cenkalti/backoff/retry.go:55
+github.com/cenkalti/backoff.RetryNotify
+	github.com/cenkalti/backoff/retry.go:34
+github.com/restic/restic/internal/backend.(*RetryBackend).retry
+	github.com/restic/restic/internal/backend/backend_retry.go:46
+github.com/restic/restic/internal/backend.(*RetryBackend).Remove
+	github.com/restic/restic/internal/backend/backend_retry.go:107
+github.com/restic/restic/internal/cache.(*Backend).Remove
+	github.com/restic/restic/internal/cache/backend.go:38
+main.deleteFiles.func2
+	github.com/restic/restic/cmd/restic/delete.go:47
+golang.org/x/sync/errgroup.(*Group).Go.func1
+	golang.org/x/sync/errgroup/errgroup.go:75
+runtime.goexit
+	runtime/asm_amd64.s:1594

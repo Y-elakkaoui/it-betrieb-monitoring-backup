@@ -1,0 +1,1 @@
+restoring <Snapshot fcfb33f0 of [/srv/daten] at 2026-12-05 18:06:14.661896263 +0100 CET by root@srv-file> to /

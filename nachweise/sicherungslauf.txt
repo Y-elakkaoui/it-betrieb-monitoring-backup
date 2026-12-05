@@ -1,0 +1,77 @@
+2026-12-05 18:06:14 Sicherung nach srv-backup
+using parent snapshot 08a04730
+
+Files:           1 new,     0 changed,     3 unmodified
+Dirs:            0 new,     3 changed,     1 unmodified
+Added to the repository: 2.607 KiB (1.543 KiB stored)
+
+processed 4 files, 165 B in 0:00
+snapshot fcfb33f0 saved
+2026-12-05 18:06:15 Alte Staende aufraeumen: 7 taegliche, 4 woechentliche, 6 monatliche behalten
+Applying Policy: keep 7 daily, 4 weekly, 6 monthly snapshots
+keep 1 snapshots:
+ID        Time                 Host        Tags        Reasons           Paths
+-----------------------------------------------------------------------------------
+fcfb33f0  2026-12-05 18:06:14  srv-file    taeglich    daily snapshot    /srv/daten
+                                                       weekly snapshot
+                                                       monthly snapshot
+-----------------------------------------------------------------------------------
+1 snapshots
+
+remove 1 snapshots:
+ID        Time                 Host        Tags        Paths
+-----------------------------------------------------------------
+08a04730  2026-12-05 18:05:02  srv-file    taeglich    /srv/daten
+-----------------------------------------------------------------
+1 snapshots
+
+[0:00] 100.00%  1 / 1 files deleted
+
+1 snapshots have been removed, running prune
+loading indexes...
+loading all snapshots...
+finding data that is still in use for 1 snapshots
+[0:00] 100.00%  1 / 1 snapshots
+
+searching used packs...
+collecting packs for deletion and repacking
+[0:00] 100.00%  4 / 4 packs processed
+
+
+to repack:             5 blobs / 1.620 KiB
+this removes:          4 blobs / 1.125 KiB
+to delete:             0 blobs / 0 B
+total prune:           4 blobs / 1.125 KiB
+remaining:             9 blobs / 1.869 KiB
+unused size after prune: 0 B (0.00% of remaining size)
+
+repacking packs
+[0:00] 100.00%  1 / 1 packs repacked
+
+rebuilding index
+[0:00] 100.00%  4 / 4 packs processed
+
+deleting obsolete index files
+[0:00] 100.00%  2 / 2 files deleted
+
+removing 1 old packs
+[0:00] 100.00%  1 / 1 files deleted
+
+done
+2026-12-05 18:06:16 Repository pruefen
+using temporary cache in /tmp/restic-check-cache-3317198276
+create exclusive lock for repository
+load indexes
+check all packs
+check snapshots, trees and blobs
+[0:00] 100.00%  1 / 1 snapshots
+
+no errors were found
+2026-12-05 18:06:16 Kopie nach offsite
+
+snapshot fcfb33f0 of [/srv/daten] at 2026-12-05 18:06:14.661896263 +0100 CET)
+  copy started, this may take a while...
+[0:00] 100.00%  2 / 2 packs copied
+
+snapshot f8a5c7ff saved
+2026-12-05 18:06:18 Sicherung erfolgreich

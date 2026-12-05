@@ -1,0 +1,7 @@
+#!/bin/sh
+# Checkmk Local Check: laeuft der Samba-Dienst?
+if pgrep -x smbd >/dev/null; then
+  echo '0 "Samba Dateifreigabe" - smbd laeuft, Freigabe daten erreichbar'
+else
+  echo '2 "Samba Dateifreigabe" - smbd laeuft nicht, Freigabe daten nicht erreichbar'
+fi

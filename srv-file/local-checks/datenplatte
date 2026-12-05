@@ -1,0 +1,5 @@
+#!/bin/sh
+# Checkmk Local Check: Fuellstand der Datenplatte, WARN ab 80 %, CRIT ab 90 %
+set -- $(df -Pk /srv/daten | awk 'NR==2 {print $3, $2, $5}')
+pct=${3%\%}
+echo "P \"Datenplatte /srv/daten\" belegt=$pct;80;90;0;100 $pct % belegt, $(($1 / 1024)) von $(($2 / 1024)) MB"

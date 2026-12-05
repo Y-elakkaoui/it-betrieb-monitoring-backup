@@ -1,0 +1,2 @@
+# Jede Nacht um 02:00 sichern
+0 2 * * * root /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1

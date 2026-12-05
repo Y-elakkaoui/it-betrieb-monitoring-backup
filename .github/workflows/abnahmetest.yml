@@ -1,0 +1,34 @@
+name: Abnahmetest
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "screenshots/**", "nachweise/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  abnahme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lab aufbauen
+        run: ./lab.sh up
+
+      - name: Abnahmetest
+        run: ./lab.sh test
+
+      - name: Nachweise hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nachweise
+          path: nachweise/
+
+      - name: Lab abbauen
+        if: always()
+        run: ./lab.sh down

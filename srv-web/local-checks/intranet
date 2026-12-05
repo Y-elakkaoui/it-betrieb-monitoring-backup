@@ -1,0 +1,8 @@
+#!/bin/sh
+# Checkmk Local Check: liefert das Intranet eine Seite aus?
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://localhost/ || true)
+if [ "$code" = 200 ]; then
+  echo '0 "Intranet-Webseite" - HTTP 200, nginx antwortet'
+else
+  echo "2 \"Intranet-Webseite\" - HTTP $code, Intranet nicht erreichbar"
+fi

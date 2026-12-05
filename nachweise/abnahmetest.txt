@@ -1,0 +1,80 @@
+Abnahmetest IT-Betrieb, 05.12.2026 17:05
+
+== 1 Grundbetrieb
+PASS  Alle 7 Container laufen
+      srv-web;0
+      srv-file;0
+      srv-backup;0
+      offsite;0
+PASS  Checkmk: alle 4 Hosts erreichbar (UP)
+PASS  Checkmk: alle 25 Dienste OK
+      Bildschirmfoto: screenshots/01-dashboard.png
+      Bildschirmfoto: screenshots/02-hosts.png
+      Bildschirmfoto: screenshots/03-dienste-srv-file.png
+
+== 2 Dateifreigabe (Samba)
+getting file \vertrieb\Kundenliste.csv of size 87 as /tmp/k.csv (85.0 KiloBytes/sec) (average 85.0 KiloBytes/sec)
+PASS  Anna liest die Kundenliste von pc01
+putting file /etc/hostname as \vertrieb\notiz-pc01.txt (4.9 kb/s) (average 4.9 kb/s)
+PASS  Anna speichert eine neue Datei
+Anonymous login successful
+tree connect failed: NT_STATUS_ACCESS_DENIED
+PASS  Falsches Kennwort wird abgewiesen
+Anonymous login successful
+tree connect failed: NT_STATUS_ACCESS_DENIED
+PASS  Anonymer Zugriff wird abgewiesen
+
+== 3 Intranet (nginx)
+PASS  pc01 oeffnet das Intranet
+PASS  Server-Header ohne Versionsnummer
+
+== 4 Datensicherung (restic, 3-2-1)
+PASS  Sicherungslauf ohne Fehler
+      2026-12-05 18:06:18 Sicherung erfolgreich
+PASS  Sicherung auf srv-backup vorhanden
+PASS  Kopie auf offsite vorhanden
+PASS  Sicherung ist verschluesselt (Klartext nicht auf srv-backup)
+PASS  offsite ist append-only: Loeschen wird verweigert
+      Remove(<snapshot/f8a5c7ff07>) returned error, retrying after 552.330144ms: blob not removed, server response: 403 Forbidden (403)
+      Checkmk srv-file / Datensicherung: Letzte erfolgreiche Sicherung vor 0 h 0 min (srv-backup und offsite)
+PASS  Checkmk: Datensicherung OK
+
+== 5 Wiederherstellung
+      SHA256 vorher:  d6be058fc48a8e098156773671166a9204795680782b360e7b0683c10ebc5551
+PASS  Kundenliste versehentlich geloescht
+      SHA256 nachher: d6be058fc48a8e098156773671166a9204795680782b360e7b0683c10ebc5551
+PASS  Aus srv-backup wiederhergestellt, Pruefsumme identisch
+      srv-backup gestoppt (Ausfall des Backup-Servers)
+PASS  Bei Ausfall von srv-backup aus offsite wiederhergestellt
+
+== 6 Alarmierung (Checkmk und E-Mail)
+2026/12/05 18:07:18 [notice] 479#479: signal process started
+      nginx auf srv-web gestoppt
+      Checkmk srv-web / Intranet-Webseite: HTTP 000, Intranet nicht erreichbar
+PASS  Intranet ausgefallen: Checkmk meldet CRIT
+      Bildschirmfoto: screenshots/04-alarm-intranet.png
+PASS  Alarm-E-Mail an it-admin@firma.internal zugestellt
+      Mail: Checkmk: srv-web/Intranet-Webseite OK -> CRIT
+      Bildschirmfoto: screenshots/05-alarm-mail.png
+      Checkmk srv-web / Intranet-Webseite: HTTP 200, nginx antwortet
+PASS  nginx neu gestartet: Checkmk meldet wieder OK
+      Samba auf srv-file gestoppt
+      Checkmk srv-file / Samba Dateifreigabe: smbd laeuft nicht, Freigabe daten nicht erreichbar
+PASS  Samba ausgefallen: Checkmk meldet CRIT
+      Checkmk srv-file / Samba Dateifreigabe: smbd laeuft, Freigabe daten erreichbar
+PASS  Samba neu gestartet: Checkmk meldet wieder OK
+      Datenplatte mit 59 MB gefuellt
+      Checkmk srv-file / Datenplatte /srv/daten: 93 % belegt, 59 von 64 MB, Belegt: 93.00 (warn/crit at 80.00/90.00)(!!)
+PASS  Datenplatte ueber 90 %: Checkmk meldet CRIT
+      Bildschirmfoto: screenshots/06-alarm-datenplatte.png
+      Checkmk srv-file / Datenplatte /srv/daten: 1 % belegt, 0 von 64 MB
+PASS  Platz freigegeben: Checkmk meldet wieder OK
+      Simulation: letzte erfolgreiche Sicherung vor 3 Tagen
+      Checkmk srv-file / Datensicherung: Letzte erfolgreiche Sicherung vor 72 h 0 min (srv-backup und offsite), Alter: 259202.00 (warn/crit at 93600.00/180000.00)(!!)
+PASS  Sicherung veraltet: Checkmk meldet CRIT
+      Bildschirmfoto: screenshots/07-alarm-datensicherung.png
+      Checkmk srv-file / Datensicherung: Letzte erfolgreiche Sicherung vor 0 h 0 min (srv-backup und offsite)
+PASS  Neue Sicherung: Checkmk meldet wieder OK
+      Bildschirmfoto: screenshots/08-alle-alarme-behoben.png
+
+Ergebnis: 27 von 27 Pruefungen bestanden
