@@ -1,8 +1,10 @@
 # IT-Betrieb für ein KMU: Monitoring und Datensicherung
 
+[![Abnahmetest](https://github.com/Y-elakkaoui/it-betrieb-monitoring-backup/actions/workflows/abnahmetest.yml/badge.svg)](https://github.com/Y-elakkaoui/it-betrieb-monitoring-backup/actions/workflows/abnahmetest.yml)
+
 Ein kleines Firmennetz mit Linux-Servern, das überwacht und gesichert wird: **Checkmk** meldet Ausfälle per E-Mail, bevor Mitarbeiter anrufen, und **restic** sichert die Firmendaten verschlüsselt nach der **3-2-1-Regel**, mit einer Kopie, die sich nicht löschen lässt. Ein automatisierter Abnahmetest löst echte Störungen aus und prüft, ob Überwachung und Wiederherstellung funktionieren.
 
-> **Status:** Abnahmetest am 05.12.2026 bestanden: **27 von 27 Prüfungen**, siehe [Abnahmetest](#8-abnahmetest). Der Test läuft bei jeder Änderung auch auf GitHub Actions.
+> **Status:** Abnahmetest am 05.12.2026 bestanden: **27 von 27 Prüfungen**, siehe [Abnahmetest](#8-abnahmetest). Der Test läuft bei jeder Änderung auch auf GitHub Actions und besteht dort ebenfalls 27 von 27.
 
 > **Summary (EN):** A small-business network with Linux servers, monitored with Checkmk (email alerts) and backed up with restic following the 3-2-1 rule, including an append-only offsite copy. An automated acceptance test breaks services on purpose, restores deleted data and checks every alert: 27 of 27 checks passed.
 
