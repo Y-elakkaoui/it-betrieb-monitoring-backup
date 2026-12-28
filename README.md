@@ -1,256 +1,254 @@
-# IT-Betrieb für ein KMU: Monitoring und Datensicherung
+# IT Operations for a Small Business: Monitoring and Backup
 
 [![Abnahmetest](https://github.com/Y-elakkaoui/it-betrieb-monitoring-backup/actions/workflows/abnahmetest.yml/badge.svg)](https://github.com/Y-elakkaoui/it-betrieb-monitoring-backup/actions/workflows/abnahmetest.yml)
 
-**Sprache:** Deutsch | [English](README.en.md)
+**Language:** English | [Deutsch](README.de.md)
 
-Ein kleines Firmennetz mit Linux-Servern, das überwacht und gesichert wird: **Checkmk** meldet Ausfälle per E-Mail, bevor Mitarbeiter anrufen, und **restic** sichert die Firmendaten verschlüsselt nach der **3-2-1-Regel**, mit einer Kopie, die sich nicht löschen lässt. Ein automatisierter Abnahmetest löst echte Störungen aus und prüft, ob Überwachung und Wiederherstellung funktionieren.
+A small company network with Linux servers that is monitored and backed up: **Checkmk** reports outages by email before employees call the help desk, and **restic** backs up the company data, encrypted, following the **3-2-1 rule**, with one copy that cannot be deleted. An automated acceptance test causes real failures and checks that monitoring and restore actually work.
 
-> **Status:** Abnahmetest am 05.12.2026 bestanden: **27 von 27 Prüfungen**, siehe [Abnahmetest](#8-abnahmetest). Der Test läuft bei jeder Änderung auch auf GitHub Actions und besteht dort ebenfalls 27 von 27.
+> **Status:** Acceptance test passed on 2026-12-05: **27 of 27 checks**, see [Acceptance test](#8-acceptance-test). The test also runs on GitHub Actions after every change and passes there with 27 of 27 as well.
 
-> **Summary (EN):** Full English version: [README.en.md](README.en.md). A small-business network with Linux servers, monitored with Checkmk (email alerts) and backed up with restic following the 3-2-1 rule, including an append-only offsite copy. An automated acceptance test breaks services on purpose, restores deleted data and checks every alert: 27 of 27 checks passed.
+> **Note:** The lab was built and tested with AI assistance (Claude). The documentation follows the structure of a German IHK project report (the final exam project of an IT apprenticeship). Names inside the lab (services, test output, file names) are in German, as they would be in a German company.
 
-> **Hinweis:** Das Lab wurde mit KI-Unterstützung (Claude) aufgebaut und getestet. Die Dokumentation folgt dem Aufbau einer IHK-Projektdokumentation.
+![Checkmk: all hosts](screenshots/02-hosts.png)
 
-![Checkmk: alle Hosts](screenshots/02-hosts.png)
+## Contents
 
-## Inhalt
+1. [Starting point](#1-starting-point)
+2. [Goals](#2-goals)
+3. [Network diagram](#3-network-diagram)
+4. [Choice of tools](#4-choice-of-tools)
+5. [Implementation](#5-implementation)
+6. [Project plan and costs](#6-project-plan-and-costs)
+7. [Usage](#7-usage)
+8. [Acceptance test](#8-acceptance-test)
+9. [Limitations](#9-limitations)
+10. [Conclusion and next steps](#10-conclusion-and-next-steps)
 
-1. [Ausgangslage](#1-ausgangslage)
-2. [Ziele](#2-ziele)
-3. [Netzplan](#3-netzplan)
-4. [Auswahl der Werkzeuge](#4-auswahl-der-werkzeuge)
-5. [Umsetzung](#5-umsetzung)
-6. [Projektplanung und Kosten](#6-projektplanung-und-kosten)
-7. [Bedienung](#7-bedienung)
-8. [Abnahmetest](#8-abnahmetest)
-9. [Grenzen](#9-grenzen)
-10. [Fazit und Ausblick](#10-fazit-und-ausblick)
+## 1 Starting point
 
-## 1 Ausgangslage
+A fictional company with 15 employees runs a file server and an intranet. The analysis of the current state shows three weaknesses:
 
-Eine fiktive Firma mit 15 Mitarbeitern betreibt einen Dateiserver und ein Intranet. Die Ist-Analyse zeigt drei Schwachstellen:
-
-| Bereich | Ist-Zustand | Risiko |
+| Area | Current state | Risk |
 |---|---|---|
-| Überwachung | Keine. Ausfälle fallen erst auf, wenn Mitarbeiter anrufen. | Lange Ausfallzeiten, die IT reagiert statt vorzubeugen |
-| Datensicherung | Manuell auf eine USB-Platte, wenn jemand daran denkt | Datenverlust, keine Sicherung außer Haus, Ransomware trifft auch die Platte |
-| Wiederherstellung | Nie getestet | Niemand weiß, ob die Sicherung im Ernstfall funktioniert |
+| Monitoring | None. Outages are noticed only when employees call. | Long downtimes, IT reacts instead of preventing |
+| Backup | Manually to a USB drive, whenever someone remembers | Data loss, no offsite copy, ransomware also hits the drive |
+| Restore | Never tested | Nobody knows whether the backup works in an emergency |
 
-## 2 Ziele
+## 2 Goals
 
-| Nr. | Anforderung | Umsetzung | Nachweis |
+| No. | Requirement | Solution | Evidence |
 |---|---|---|---|
-| Z1 | Ausfälle von Diensten werden automatisch erkannt | Checkmk prüft jede Minute Server, Dienste, Datenplatte und Sicherung | Tests 6.1, 6.4, 6.6 |
-| Z2 | Die IT wird per E-Mail alarmiert | Benachrichtigung an it-admin@firma.internal | Test 6.2 |
-| Z3 | Tägliche, automatische Sicherung | restic per Cronjob jede Nacht um 02:00 | Test 4.1, Lauf im Test direkt gestartet |
-| Z4 | 3-2-1-Regel | Original auf srv-file, Sicherung auf srv-backup, Kopie auf offsite | Tests 4.2, 4.3 |
-| Z5 | Schutz vor Ransomware und Diebstahl | Sicherung verschlüsselt, Kopie auf offsite nur anfügbar (append-only) | Tests 4.4, 4.5 |
-| Z6 | Wiederherstellung ist nachgewiesen | Datei gelöscht, wiederhergestellt, Prüfsumme verglichen, auch bei Ausfall des Backup-Servers | Tests 5.1–5.3 |
-| Z7 | Eine ausbleibende Sicherung fällt auf | Checkmk überwacht das Alter der letzten Sicherung | Tests 4.6, 6.8, 6.9 |
+| G1 | Service outages are detected automatically | Checkmk checks servers, services, data disk and backup every minute | Tests 6.1, 6.4, 6.6 |
+| G2 | IT is alerted by email | Notification to it-admin@firma.internal | Test 6.2 |
+| G3 | Daily automatic backup | restic via cron job every night at 02:00 | Test 4.1, run started directly in the test |
+| G4 | 3-2-1 rule | Original on srv-file, backup on srv-backup, copy on offsite | Tests 4.2, 4.3 |
+| G5 | Protection against ransomware and theft | Backup encrypted, offsite copy append-only | Tests 4.4, 4.5 |
+| G6 | Restore is proven | File deleted, restored, checksum compared, also with the backup server down | Tests 5.1–5.3 |
+| G7 | A missing backup is noticed | Checkmk monitors the age of the last backup | Tests 4.6, 6.8, 6.9 |
 
-## 3 Netzplan
+## 3 Network diagram
 
 ```text
                 LAN 10.20.0.0/24                                    WAN 10.99.0.0/24
  ┌──────────────────────────────────────────────────────────┐       ┌─────────────────────┐
  │  monitoring   .10  Checkmk Community 2.5 ─────────────────┼───────┼─ .5                 │
- │  srv-file     .21  Samba, restic, Checkmk-Agent ──────────┼───────┼─ .21                │
- │  srv-web      .22  nginx (Intranet), Checkmk-Agent        │       │  offsite  .10       │
- │  srv-backup   .30  restic REST-Server                     │       │  restic REST-Server │
- │  mailpit      .25  Mailserver für Alarm-E-Mails           │       │  append-only        │
- │  pc01        .100  Arbeitsplatz für die Tests             │       └─────────────────────┘
+ │  srv-file     .21  Samba, restic, Checkmk agent ──────────┼───────┼─ .21                │
+ │  srv-web      .22  nginx (intranet), Checkmk agent        │       │  offsite  .10       │
+ │  srv-backup   .30  restic REST server                     │       │  restic REST server │
+ │  mailpit      .25  mail server for alert emails           │       │  append-only        │
+ │  pc01        .100  workstation for the tests              │       └─────────────────────┘
  └──────────────────────────────────────────────────────────┘
 ```
 
-| Host | Rolle | Überwachung in Checkmk |
+| Host | Role | Monitoring in Checkmk |
 |---|---|---|
-| srv-file | Dateiserver (Freigabe `daten`) und Sicherungs-Client | Agent: CPU, RAM, Netzwerk, Datenträger, Samba, Datenplatte, Datensicherung |
-| srv-web | Intranet mit nginx | Agent: CPU, RAM, Netzwerk, Datenträger, Intranet-Webseite |
-| srv-backup | Sicherungsziel im Haus | Ping |
-| offsite | Sicherungsziel außer Haus, nur anfügbar | Ping |
+| srv-file | File server (share `daten`) and backup client | Agent: CPU, RAM, network, disk I/O, Samba, data disk, backup |
+| srv-web | Intranet with nginx | Agent: CPU, RAM, network, disk I/O, intranet website |
+| srv-backup | On-site backup target | Ping |
+| offsite | Offsite backup target, append-only | Ping |
 
-## 4 Auswahl der Werkzeuge
+## 4 Choice of tools
 
-**Monitoring:** Checkmk, Zabbix und PRTG im Vergleich.
+**Monitoring:** Checkmk, Zabbix and PRTG compared.
 
-| Kriterium | Checkmk Community | Zabbix | PRTG |
+| Criterion | Checkmk Community | Zabbix | PRTG |
 |---|---|---|---|
-| Lizenzkosten | keine | keine | kostenpflichtig ab einer bestimmten Sensorzahl |
-| Einrichtung | Dienste werden automatisch erkannt | Vorlagen pro Host nötig | automatisch, nur unter Windows |
-| Verbreitung in Deutschland | hoch, Hersteller in München | hoch | hoch |
-| Erweiterbar mit eigenen Prüfungen | Local Checks, einfache Shell-Skripte | Items und Skripte | Skript-Sensoren |
+| License cost | none | none | paid above a certain number of sensors |
+| Setup | services are discovered automatically | templates per host needed | automatic, Windows only |
+| Use in Germany | high, vendor based in Munich | high | high |
+| Custom checks | local checks, simple shell scripts | items and scripts | script sensors |
 
-Entscheidung: **Checkmk Community**, weil es kostenlos ist, Dienste selbst findet und eigene Prüfungen mit wenigen Zeilen Shell erlaubt.
+Decision: **Checkmk Community**, because it is free, finds services on its own and allows custom checks with a few lines of shell.
 
-**Datensicherung:** restic, BorgBackup und Veeam im Vergleich.
+**Backup:** restic, BorgBackup and Veeam compared.
 
-| Kriterium | restic | BorgBackup | Veeam Agent für Linux |
+| Criterion | restic | BorgBackup | Veeam Agent for Linux |
 |---|---|---|---|
-| Lizenzkosten | keine | keine | kostenlose Version mit Einschränkungen |
-| Verschlüsselung | immer, AES-256 | optional | optional |
-| Sicherung über das Netz | REST-Server, SFTP, S3 | SSH | Repository-Server |
-| Nur anfügbares Ziel (Ransomware-Schutz) | REST-Server mit `--append-only` | `borg serve --append-only` | gehärtetes Repository |
+| License cost | none | none | free edition with limits |
+| Encryption | always, AES-256 | optional | optional |
+| Backup over the network | REST server, SFTP, S3 | SSH | repository server |
+| Append-only target (ransomware protection) | REST server with `--append-only` | `borg serve --append-only` | hardened repository |
 
-Entscheidung: **restic mit REST-Server**, weil die Sicherung immer verschlüsselt ist, ein einziges Programm reicht und der REST-Server einen nur anfügbaren Modus hat.
+Decision: **restic with REST server**, because backups are always encrypted, a single program is enough, and the REST server has an append-only mode.
 
-## 5 Umsetzung
+## 5 Implementation
 
-### 5.1 Dateiserver (srv-file)
+### 5.1 File server (srv-file)
 
-Samba mit einer Freigabe `daten` für die Benutzerin `anna`: nur SMB2 und neuer, kein Gastzugang, keine anonyme Anmeldung, Verschlüsselung erwünscht. Siehe [smb.conf](srv-file/smb.conf).
+Samba with a share `daten` for the user `anna`: SMB2 or newer only, no guest access, no anonymous login, encryption preferred. See [smb.conf](srv-file/smb.conf).
 
 ### 5.2 Monitoring (Checkmk)
 
-[setup.sh](scripts/setup.sh) richtet Checkmk vollständig über die **REST-API** ein, ohne Klicks:
+[setup.sh](scripts/setup.sh) configures Checkmk entirely through its **REST API**, without clicking:
 
-1. Checkmk-Agent auf srv-file und srv-web installieren
-2. Hosts anlegen, srv-backup und offsite ohne Agent (nur Ping)
-3. Dienste erkennen lassen (Service Discovery) und Änderungen aktivieren
-4. E-Mail-Adresse für Alarme beim Administrator eintragen
+1. Install the Checkmk agent on srv-file and srv-web
+2. Create the hosts, srv-backup and offsite without an agent (ping only)
+3. Run service discovery and activate the changes
+4. Set the administrator's email address and contact group for alerts
 
-Zusätzlich zu den Standardprüfungen gibt es vier eigene **Local Checks**, kurze Shell-Skripte, die der Agent mitliefert:
+On top of the standard checks there are four custom **local checks**, short shell scripts shipped with the agent:
 
-| Dienst | Skript | OK | WARN | CRIT |
+| Service | Script | OK | WARN | CRIT |
 |---|---|---|---|---|
-| Samba Dateifreigabe | [samba](srv-file/local-checks/samba) | smbd läuft | – | smbd läuft nicht |
-| Datenplatte /srv/daten | [datenplatte](srv-file/local-checks/datenplatte) | unter 80 % | ab 80 % | ab 90 % |
-| Datensicherung | [datensicherung](srv-file/local-checks/datensicherung) | jünger als 26 h | ab 26 h | ab 50 h oder keine |
-| Intranet-Webseite | [intranet](srv-web/local-checks/intranet) | HTTP 200 | – | andere Antwort |
+| Samba Dateifreigabe | [samba](srv-file/local-checks/samba) | smbd running | – | smbd not running |
+| Datenplatte /srv/daten | [datenplatte](srv-file/local-checks/datenplatte) | below 80 % | from 80 % | from 90 % |
+| Datensicherung | [datensicherung](srv-file/local-checks/datensicherung) | younger than 26 h | from 26 h | from 50 h or none |
+| Intranet-Webseite | [intranet](srv-web/local-checks/intranet) | HTTP 200 | – | any other response |
 
-Die Schwelle für die Datensicherung liegt bei 26 statt 24 Stunden, damit ein Lauf, der etwas länger dauert, keinen Fehlalarm auslöst.
+The backup threshold is 26 instead of 24 hours, so a run that takes a little longer does not cause a false alarm.
 
-### 5.3 Datensicherung (restic, 3-2-1-Regel)
+### 5.3 Backup (restic, 3-2-1 rule)
 
-| Kopie | Ort | Medium | Schutz |
+| Copy | Location | Medium | Protection |
 |---|---|---|---|
-| 1 Original | srv-file | Datenplatte des Servers | – |
-| 2 Sicherung | srv-backup | eigener Server im Haus | verschlüsselt, 7 tägliche, 4 wöchentliche, 6 monatliche Stände |
-| 3 Kopie außer Haus | offsite | anderes Netz | verschlüsselt, **append-only**: Wer srv-file übernimmt, kann diese Kopie nicht löschen |
+| 1 Original | srv-file | server's data disk | – |
+| 2 Backup | srv-backup | separate on-site server | encrypted, keeps 7 daily, 4 weekly, 6 monthly snapshots |
+| 3 Offsite copy | offsite | different network | encrypted, **append-only**: an attacker who takes over srv-file cannot delete this copy |
 
-Ablauf von [backup.sh](srv-file/backup.sh), jede Nacht um 02:00 per [Cronjob](srv-file/crontab):
+What [backup.sh](srv-file/backup.sh) does, every night at 02:00 via [cron job](srv-file/crontab):
 
-1. Sicherung von `/srv/daten` nach srv-backup
-2. Alte Stände nach der Aufbewahrungsregel entfernen
-3. Repository auf Fehler prüfen (`restic check`)
-4. Neue Stände nach offsite kopieren
-5. Zeitpunkt des Erfolgs speichern, den Checkmk überwacht
+1. Back up `/srv/daten` to srv-backup
+2. Remove old snapshots according to the retention policy
+3. Check the repository for errors (`restic check`)
+4. Copy new snapshots to offsite
+5. Save the time of success, which Checkmk monitors
 
-Bricht ein Schritt ab, wird der Zeitpunkt nicht aktualisiert und Checkmk meldet die Sicherung spätestens nach 26 Stunden.
+If any step fails, the timestamp is not updated, and Checkmk reports the backup after 26 hours at the latest.
 
-### 5.4 Kennwörter
+### 5.4 Passwords
 
-[setup.sh](scripts/setup.sh) erzeugt alle Kennwörter zufällig in `.env`. Die Datei ist nicht im Repository. Ohne das restic-Kennwort lassen sich die Sicherungen nicht lesen, es gehört deshalb zusätzlich in einen Passwortmanager oder einen versiegelten Umschlag im Tresor.
+[setup.sh](scripts/setup.sh) generates all passwords randomly in `.env`. The file is not in the repository. Without the restic password the backups cannot be read, so it also belongs in a password manager or a sealed envelope in the safe.
 
-## 6 Projektplanung und Kosten
+## 6 Project plan and costs
 
-**Zeitplanung** nach dem Rahmen einer IHK-Abschlussprüfung (40 Stunden):
+**Time plan** based on the frame of the IHK final exam project (40 hours):
 
-| Phase | Inhalt | Stunden |
+| Phase | Content | Hours |
 |---|---|---|
-| Analyse | Ist-Analyse, Anforderungen | 4 |
-| Planung | Werkzeugauswahl, Netzplan, Testplan | 6 |
-| Umsetzung | Server, Checkmk, Sicherung, Automatisierung | 16 |
-| Test | Abnahmetest, Fehlerbehebung | 6 |
-| Dokumentation | README, Nachweise | 8 |
-| **Summe** | | **40** |
+| Analysis | Current state, requirements | 4 |
+| Planning | Tool choice, network diagram, test plan | 6 |
+| Implementation | Servers, Checkmk, backup, automation | 16 |
+| Testing | Acceptance test, troubleshooting | 6 |
+| Documentation | README, evidence | 8 |
+| **Total** | | **40** |
 
-**Kosten:** Alle eingesetzten Programme sind Open Source, die Lizenzkosten betragen 0 €. In einer Firma kämen ein Server oder eine VM für srv-backup und Speicher außer Haus hinzu, zum Beispiel ein zweiter Standort oder ein Cloud-Speicher in Deutschland.
+**Costs:** All software used is open source, license costs are €0. In a real company, a server or VM for srv-backup and offsite storage would be added, for example a second site or cloud storage in Germany.
 
-## 7 Bedienung
+## 7 Usage
 
-Benötigt: Docker (unter Windows Docker Desktop), eine Bash (Linux, WSL oder Git Bash) und etwa 6 GB freier Arbeitsspeicher.
+Requires: Docker (Docker Desktop on Windows), a Bash shell (Linux, WSL or Git Bash) and about 6 GB of free RAM.
 
 ```bash
-./lab.sh up      # Kennwörter erzeugen, Container starten, Checkmk einrichten, erste Sicherung (beim ersten Mal etwa 10 Minuten)
-./lab.sh test    # Abnahmetest, Ergebnis in nachweise/abnahmetest.txt
-./lab.sh down    # alles entfernen
+./lab.sh up      # generate passwords, start containers, configure Checkmk, first backup (about 10 minutes the first time)
+./lab.sh test    # acceptance test, result in nachweise/abnahmetest.txt
+./lab.sh down    # remove everything
 ```
 
-| Oberfläche | Adresse | Anmeldung |
+| Interface | Address | Login |
 |---|---|---|
-| Checkmk | http://localhost:8080/cmk/ | `cmkadmin`, Kennwort `CMK_PASSWORD` in `.env` |
-| Mailpit (Alarm-E-Mails) | http://localhost:8025 | – |
+| Checkmk | http://localhost:8080/cmk/ | `cmkadmin`, password `CMK_PASSWORD` in `.env` |
+| Mailpit (alert emails) | http://localhost:8025 | – |
 
-Beide Oberflächen sind nur vom eigenen Rechner aus erreichbar.
+Both interfaces are only reachable from your own computer.
 
-## 8 Abnahmetest
+## 8 Acceptance test
 
-[abnahmetest.sh](tests/abnahmetest.sh) prüft jede Anforderung und löst dafür echte Störungen aus. Protokoll: [nachweise/abnahmetest.txt](nachweise/abnahmetest.txt).
+[abnahmetest.sh](tests/abnahmetest.sh) checks every requirement and causes real failures to do so. Log: [nachweise/abnahmetest.txt](nachweise/abnahmetest.txt).
 
-| Nr. | Prüfung | Ergebnis |
+| No. | Check | Result |
 |---|---|---|
-| **1** | **Grundbetrieb** | |
-| 1.1 | Alle 7 Container laufen | bestanden |
-| 1.2 | Checkmk: alle 4 Hosts erreichbar | bestanden |
-| 1.3 | Checkmk: alle 25 Dienste OK | bestanden |
-| **2** | **Dateifreigabe** | |
-| 2.1 | Anna liest die Kundenliste von pc01 | bestanden |
-| 2.2 | Anna speichert eine neue Datei | bestanden |
-| 2.3 | Falsches Kennwort wird abgewiesen | bestanden |
-| 2.4 | Anonymer Zugriff wird abgewiesen | bestanden |
+| **1** | **Basic operation** | |
+| 1.1 | All 7 containers running | passed |
+| 1.2 | Checkmk: all 4 hosts reachable | passed |
+| 1.3 | Checkmk: all 25 services OK | passed |
+| **2** | **File share** | |
+| 2.1 | Anna reads the customer list from pc01 | passed |
+| 2.2 | Anna saves a new file | passed |
+| 2.3 | Wrong password is rejected | passed |
+| 2.4 | Anonymous access is rejected | passed |
 | **3** | **Intranet** | |
-| 3.1 | pc01 öffnet das Intranet | bestanden |
-| 3.2 | Server-Header ohne Versionsnummer | bestanden |
-| **4** | **Datensicherung** | |
-| 4.1 | Sicherungslauf ohne Fehler ([Protokoll](nachweise/sicherungslauf.txt)) | bestanden |
-| 4.2 | Sicherung auf srv-backup vorhanden | bestanden |
-| 4.3 | Kopie auf offsite vorhanden | bestanden |
-| 4.4 | Sicherung ist verschlüsselt: Kundenname nicht im Klartext auf srv-backup | bestanden |
-| 4.5 | offsite ist append-only: Löschen wird mit `403 Forbidden` verweigert ([Protokoll](nachweise/offsite-loeschversuch.txt)) | bestanden |
-| 4.6 | Checkmk: Datensicherung OK | bestanden |
-| **5** | **Wiederherstellung** | |
-| 5.1 | Kundenliste versehentlich gelöscht | bestanden |
-| 5.2 | Aus srv-backup wiederhergestellt, SHA256-Prüfsumme identisch | bestanden |
-| 5.3 | srv-backup gestoppt, aus offsite wiederhergestellt, Prüfsumme identisch | bestanden |
-| **6** | **Alarmierung** | |
-| 6.1 | nginx gestoppt: Checkmk meldet Intranet CRIT | bestanden |
-| 6.2 | Alarm-E-Mail an it-admin@firma.internal zugestellt | bestanden |
-| 6.3 | nginx gestartet: wieder OK | bestanden |
-| 6.4 | Samba gestoppt: Checkmk meldet CRIT | bestanden |
-| 6.5 | Samba gestartet: wieder OK | bestanden |
-| 6.6 | Datenplatte mit 59 MB gefüllt: Checkmk meldet CRIT | bestanden |
-| 6.7 | Platz freigegeben: wieder OK | bestanden |
-| 6.8 | Letzte Sicherung 3 Tage alt (simuliert): Checkmk meldet CRIT | bestanden |
-| 6.9 | Neue Sicherung: wieder OK | bestanden |
+| 3.1 | pc01 opens the intranet | passed |
+| 3.2 | Server header without version number | passed |
+| **4** | **Backup** | |
+| 4.1 | Backup run without errors ([log](nachweise/sicherungslauf.txt)) | passed |
+| 4.2 | Backup present on srv-backup | passed |
+| 4.3 | Copy present on offsite | passed |
+| 4.4 | Backup is encrypted: customer name not in plain text on srv-backup | passed |
+| 4.5 | offsite is append-only: deletion refused with `403 Forbidden` ([log](nachweise/offsite-loeschversuch.txt)) | passed |
+| 4.6 | Checkmk: backup OK | passed |
+| **5** | **Restore** | |
+| 5.1 | Customer list deleted by accident | passed |
+| 5.2 | Restored from srv-backup, SHA256 checksum identical | passed |
+| 5.3 | srv-backup stopped, restored from offsite, checksum identical | passed |
+| **6** | **Alerting** | |
+| 6.1 | nginx stopped: Checkmk reports the intranet as CRIT | passed |
+| 6.2 | Alert email delivered to it-admin@firma.internal | passed |
+| 6.3 | nginx started: OK again | passed |
+| 6.4 | Samba stopped: Checkmk reports CRIT | passed |
+| 6.5 | Samba started: OK again | passed |
+| 6.6 | Data disk filled with 59 MB: Checkmk reports CRIT | passed |
+| 6.7 | Space freed: OK again | passed |
+| 6.8 | Last backup 3 days old (simulated): Checkmk reports CRIT | passed |
+| 6.9 | New backup: OK again | passed |
 
-### Alarm: Intranet ausgefallen
+### Alert: intranet down
 
-![Checkmk meldet das Intranet als CRIT](screenshots/04-alarm-intranet.png)
+![Checkmk reports the intranet as CRIT](screenshots/04-alarm-intranet.png)
 
-### Alarm-E-Mail
+### Alert email
 
-![Alarm-E-Mail in Mailpit](screenshots/05-alarm-mail.png)
+![Alert email in Mailpit](screenshots/05-alarm-mail.png)
 
-### Alarm: Datenplatte voll
+### Alert: data disk full
 
-![Checkmk meldet die Datenplatte als CRIT](screenshots/06-alarm-datenplatte.png)
+![Checkmk reports the data disk as CRIT](screenshots/06-alarm-datenplatte.png)
 
-### Alarm: Sicherung veraltet
+### Alert: backup outdated
 
-![Checkmk meldet die Datensicherung als CRIT](screenshots/07-alarm-datensicherung.png)
+![Checkmk reports the backup as CRIT](screenshots/07-alarm-datensicherung.png)
 
-### Dienste von srv-file im Normalbetrieb
+### Services of srv-file in normal operation
 
-![Dienste von srv-file](screenshots/03-dienste-srv-file.png)
+![Services of srv-file](screenshots/03-dienste-srv-file.png)
 
-## 9 Grenzen
+## 9 Limitations
 
-- **Container statt VMs:** Die Server laufen als Docker-Container. Die Konfiguration von Samba, nginx, restic und Checkmk ist dieselbe wie auf echten Servern, aber es gibt kein systemd, keinen eigenen Kernel und keine echten Festplatten.
-- **Agent ohne TLS:** Im Container ohne systemd läuft der Checkmk-Agent im einfachen Pull-Modus über `socat`, unverschlüsselt. Auf einem echten Server wird das Agent-Paket installiert und mit `cmk-agent-ctl register` per TLS beim Checkmk-Server registriert.
-- **offsite auf demselben Rechner:** Das Ziel außer Haus liegt in einem eigenen Netz, aber auf demselben Docker-Host. In einer Firma steht es an einem anderen Standort oder in einem Rechenzentrum.
-- **Mails bleiben im Lab:** Mailpit nimmt alle Mails an und zeigt sie an, statt sie zu versenden.
-- **Datenplatte im Arbeitsspeicher:** `/srv/daten` ist ein 64-MB-tmpfs, damit der Fülltest schnell geht. Nach einem Neustart von srv-file ist der Inhalt weg, die Sicherung bleibt.
-- **Cronjob nicht abgewartet:** Der Abnahmetest startet `backup.sh` direkt, statt auf 02:00 zu warten. Der Eintrag in [crontab](srv-file/crontab) ist eingerichtet, sein nächtlicher Lauf ist nicht Teil des Tests.
-- **Ein einziger Checkmk-Server:** Fällt er aus, gibt es keine Alarme. Checkmk überwacht sich nicht selbst von außen.
+- **Containers instead of VMs:** The servers run as Docker containers. The configuration of Samba, nginx, restic and Checkmk is the same as on real servers, but there is no systemd, no separate kernel and no real disks.
+- **Agent without TLS:** In a container without systemd, the Checkmk agent runs in simple pull mode via `socat`, unencrypted. On a real server, the agent package is installed and registered with the Checkmk server over TLS using `cmk-agent-ctl register`.
+- **offsite on the same machine:** The offsite target sits in its own network, but on the same Docker host. In a company it would be at another site or in a data center.
+- **Emails stay in the lab:** Mailpit accepts and displays all emails instead of sending them.
+- **Data disk in RAM:** `/srv/daten` is a 64 MB tmpfs, so the fill test is quick. After a restart of srv-file its content is gone, the backup remains.
+- **Cron job not waited for:** The acceptance test starts `backup.sh` directly instead of waiting for 02:00. The [crontab](srv-file/crontab) entry is in place, but its nightly run is not part of the test.
+- **A single Checkmk server:** If it fails, there are no alerts. Checkmk is not monitored from outside.
 
-## 10 Fazit und Ausblick
+## 10 Conclusion and next steps
 
-Alle sieben Anforderungen sind umgesetzt und durch den Abnahmetest belegt. Das wichtigste Ergebnis ist nicht die Sicherung selbst, sondern der Nachweis, dass sie sich wiederherstellen lässt, auch wenn der Backup-Server ausfällt.
+All seven requirements are implemented and proven by the acceptance test. The most important result is not the backup itself, but the proof that it can be restored, even when the backup server is down.
 
-Nächste Schritte:
+Next steps:
 
-1. srv-file in das Active Directory aus [windows-server-ad-lab](https://github.com/Y-elakkaoui/windows-server-ad-lab) aufnehmen, damit sich Mitarbeiter mit ihrem Domänenkonto anmelden
-2. Agent auf echten VMs per Paket installieren und mit TLS registrieren
-3. Checkmk-Server und Sicherung auf einer zweiten Maschine von außen überwachen
-4. Einmal im Quartal eine vollständige Wiederherstellung auf einen leeren Server üben
+1. Join srv-file to the Active Directory from [windows-server-ad-lab](https://github.com/Y-elakkaoui/windows-server-ad-lab), so employees log in with their domain account
+2. Install the agent on real VMs as a package and register it with TLS
+3. Monitor the Checkmk server and the backup from a second machine
+4. Practise a full restore to an empty server once a quarter
